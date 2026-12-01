@@ -330,7 +330,7 @@ body { background: #f4f0f8; color: #292438; }
 .dashboard-overview-grid { min-height: 430px; align-items: stretch; }
 .dashboard-side-stack { min-width: 0; display: grid; grid-template-rows: minmax(0, auto) minmax(200px, auto); gap: 14px; }
 .dashboard-side-stack .contribution-panel, .dashboard-side-stack .pending-payments-panel { min-height: 0; padding: 15px 16px; }
-.dashboard-side-stack .pending-payments-panel { overflow: hidden; }
+.dashboard-side-stack .pending-payments-panel { overflow: visible; }
 .dashboard-side-stack .contribution-total { padding: 8px 0 6px; }
 .dashboard-side-stack .people-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 5px; padding: 5px 0 0; }
 .dashboard-side-stack .person-row { display: grid; grid-template-columns: 25px minmax(0, 1fr); grid-template-rows: auto auto auto; align-content: start; gap: 2px 6px; min-width: 0; padding: 3px 2px; }
@@ -343,7 +343,7 @@ body { background: #f4f0f8; color: #292438; }
 .person-history-row strong { color: #514866; font-size: 7px; white-space: nowrap; }
 .person-history-empty { color: #aaa3b1; font-size: 7px; }
 .pending-payments-panel .panel-heading > strong { color: #4f3971; font: 700 12px Manrope, sans-serif; white-space: nowrap; }
-.pending-payments-list { margin-top: 8px; }
+.pending-payments-list { height: auto !important; max-height: none !important; overflow: visible !important; margin-top: 8px; }
 .pending-payment-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid #f0ecf4; color: #625b70; font-size: 9px; }
 .pending-payment-row:first-child { border-top: 0; }
 .pending-payment-row strong { color: #40384c; font-size: 9px; white-space: nowrap; }
@@ -354,4 +354,12 @@ body { background: #f4f0f8; color: #292438; }
 .pending-payments-panel .empty-category { margin-top: 8px; padding: 9px; font-size: 9px; }
 @media (max-width: 1100px) { .dashboard-overview-grid { min-height: 0; } .dashboard-side-stack { grid-template-rows: minmax(145px, auto) minmax(215px, auto); } }
 @media (max-width: 720px) { .dashboard-side-stack { grid-template-rows: auto auto; gap: 10px; } .dashboard-side-stack .contribution-panel { min-height: 150px; } .dashboard-side-stack .pending-payments-panel { min-height: 210px; } }
+.hucha-card .ledger-balance { margin-bottom: 4px; }
+.hucha-recent-list { display: grid; gap: 0; margin-top: 2px; }
+.hucha-recent-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid #f0f1ee; }
+.hucha-recent-row > span { display: grid; gap: 2px; min-width: 0; }
+.hucha-recent-row time { color: #999f99; font-size: 7px; }
+.hucha-recent-row strong { color: #686e68; font-size: 8px; line-height: 1.3; overflow-wrap: anywhere; }
+.hucha-recent-row b { color: #8d733a; font: 700 9px Manrope, sans-serif; white-space: nowrap; }
+.hucha-recent-empty { color: #999f99; font-size: 8px; }
 
