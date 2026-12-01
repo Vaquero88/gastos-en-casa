@@ -343,7 +343,7 @@ body { background: #f4f0f8; color: #292438; }
 .person-history-row strong { color: #514866; font-size: 7px; white-space: nowrap; }
 .person-history-empty { color: #aaa3b1; font-size: 7px; }
 .pending-payments-panel .panel-heading > strong { color: #4f3971; font: 700 12px Manrope, sans-serif; white-space: nowrap; }
-.pending-payments-list { max-height: 132px; overflow-y: auto; margin-top: 8px; }
+.pending-payments-list { margin-top: 8px; }
 .pending-payment-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid #f0ecf4; color: #625b70; font-size: 9px; }
 .pending-payment-row:first-child { border-top: 0; }
 .pending-payment-row strong { color: #40384c; font-size: 9px; white-space: nowrap; }
@@ -353,5 +353,5 @@ body { background: #f4f0f8; color: #292438; }
 .pending-approx-mark { color: #a26b23; font-weight: 800; }
 .pending-payments-panel .empty-category { margin-top: 8px; padding: 9px; font-size: 9px; }
 @media (max-width: 1100px) { .dashboard-overview-grid { min-height: 0; } .dashboard-side-stack { grid-template-rows: minmax(145px, auto) minmax(215px, auto); } }
-@media (max-width: 720px) { .dashboard-side-stack { grid-template-rows: auto auto; gap: 10px; } .dashboard-side-stack .contribution-panel { min-height: 150px; } .dashboard-side-stack .pending-payments-panel { min-height: 210px; } .pending-payments-list { max-height: 125px; } }
+@media (max-width: 720px) { .dashboard-side-stack { grid-template-rows: auto auto; gap: 10px; } .dashboard-side-stack .contribution-panel { min-height: 150px; } .dashboard-side-stack .pending-payments-panel { min-height: 210px; } }
 
