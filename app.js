@@ -393,6 +393,10 @@ function renderHouseholdBalances() {
   const huchaMovement = db.movements
     .filter(item => item.type === 'gasto' && item.category === 'Fijos' && item.subcategory === 'Ahorros Hucha')
     .reduce((sum, item) => sum + item.amount, 0);
+  const recentHuchaMovements = db.movements
+    .filter(item => item.type === 'gasto' && item.category === 'Fijos' && item.subcategory === 'Ahorros Hucha' && item.amount > 0)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
+    .slice(0, 3);
   const conchiPaid = db.movements
     .filter(item => item.type === 'gasto' && item.category === 'Fijos' && item.subcategory === 'Préstamo Conchi')
     .reduce((sum, item) => sum + item.amount, 0);
@@ -414,7 +418,12 @@ function renderHouseholdBalances() {
     ? 'Los dos habéis aportado lo mismo'
     : difference > 0 ? 'Tito ha aportado más' : 'Sheila ha aportado más';
   document.getElementById('huchaBalance').textContent = euro(db.initialSavings + huchaMovement);
-  document.getElementById('huchaDetail').textContent = `Inicial: ${euro(db.initialSavings)} · movimientos: ${euro(huchaMovement)}`;
+  document.getElementById('huchaRecentMovements').innerHTML = recentHuchaMovements.length
+    ? recentHuchaMovements.map(item => {
+      const date = new Date(item.date + 'T12:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+      return `<div class="hucha-recent-row"><span><time datetime="${escapeHtml(item.date)}">${escapeHtml(date)}</time><strong>${escapeHtml(item.description)}</strong></span><b>${euro(item.amount)}</b></div>`;
+    }).join('')
+    : '<small class="hucha-recent-empty">Todavía no hay aportaciones registradas.</small>';
   document.getElementById('conchiBalance').textContent = euro(db.initialConchiDebt - conchiPaid);
   document.getElementById('conchiDetail').textContent = `Deuda inicial: ${euro(db.initialConchiDebt)} · pagos: ${euro(conchiPaid)}`;
   document.getElementById('conchiProgress').textContent = conchiProgress
