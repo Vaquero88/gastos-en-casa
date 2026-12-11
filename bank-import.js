@@ -27,6 +27,8 @@
         .replace(/<[^>]*>/g, ' ');
       text = decodeEntities(text);
     }
+    text = text.replace(/<\s*br\s*\/?\s*>/gi, '\n');
+    if (/&(?:amp|nbsp|lt|gt|quot|#\d+);/i.test(text)) text = decodeEntities(text);
     return text.replace(/\r/g, '').replace(/\u00a0/g, ' ');
   }
   function parseDate(value = '') {
@@ -74,17 +76,44 @@
     const h = headersForRow(cells);
     return h.description >= 0 && h.amount >= 0 && (h.date >= 0 || h.operationDate >= 0);
   }
+  function isTableSeparator(cells) {
+    return cells.length > 0 && cells.every(cell => /^:?-+:?$/.test(cell.trim()));
+  }
+  function parseUnheadedPipeRows(rows) {
+    return rows.filter(cells => !isTableSeparator(cells) && cells.some(Boolean)).map(cells => {
+      const clean = cells.map(cell => cell.trim());
+      const dates = clean.map((cell, index) => ({ value: parseDate(cell), index, operation: /fecha\s+de\s+operaci[oó]n/i.test(cell) })).filter(item => item.value);
+      const operationDate = dates.find(item => item.operation)?.value || '';
+      const postedDate = dates.find(item => !item.operation)?.value || '';
+      const date = operationDate || postedDate;
+      const monetaryCells = clean.map((cell, index) => ({ value: moneyValues(cell)[0], index })).filter(item => item.value !== undefined);
+      const amount = monetaryCells[0]?.value ?? null;
+      const nonEmptyText = clean.filter(cell => cell && !parseDate(cell) && moneyValues(cell).length === 0);
+      const description = nonEmptyText[0] || '';
+      const personCell = nonEmptyText.find(cell => /sheila|tito|vaquero|varios/i.test(cell)) || '';
+      const person = /sheila/i.test(personCell) ? 'Sheila' : /tito|vaquero/i.test(personCell) ? 'Tito' : /varios/i.test(personCell) ? 'Varios' : '';
+      const knownCategory = Object.entries(CATEGORIES || {}).flatMap(([category, subcategories]) => [
+        { category, subcategory: '' }, ...subcategories.map(subcategory => ({ category, subcategory })),
+      ]).find(item => clean.some(cell => normalize(cell) === normalize(item.subcategory || item.category)));
+      return {
+        description, date, postedDate, operationDate, amount,
+        person, category: knownCategory?.category || '', subcategory: knownCategory?.subcategory || '',
+        account: ACCOUNT_DEFAULT, raw: clean.join(' | '),
+      };
+    });
+  }
   function parseTable(text) {
     const lines = text.split('\n').map(line => line.trim()).filter(Boolean);
+    const hasPipeRows = lines.some(line => line.includes('|'));
     const rows = lines.map(line => {
       if (line.includes('|')) return line.replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim());
       return line.split('\t').map(cell => cell.trim());
-    }).filter(cells => cells.some(Boolean) && !cells.every(cell => /^:?-{2,}:?$/.test(cell)));
+    }).filter(cells => cells.some(Boolean) && !isTableSeparator(cells));
     const headerIndex = rows.findIndex(isHeader);
-    if (headerIndex < 0) return null;
+    if (headerIndex < 0) return hasPipeRows ? parseUnheadedPipeRows(rows) : null;
     const headers = headersForRow(rows[headerIndex]);
     const dataRows = rows.slice(headerIndex + 1);
-    return dataRows.filter(cells => !cells.every(cell => /^:?-{2,}:?$/.test(cell))).map(cells => {
+    return dataRows.filter(cells => !isTableSeparator(cells)).map(cells => {
       const get = index => index >= 0 ? (cells[index] || '').trim() : '';
       const amtCell = get(headers.amount);
       const amountVals = moneyValues(amtCell);
@@ -174,7 +203,8 @@
     let person = row.person || '';
     if (type === 'ingreso') {
       category = 'Aportación';
-      person = person || (/sheila/i.test(row.description) ? 'Sheila' : /tito/i.test(row.description) ? 'Tito' : 'Varios');
+      const contributor = normalize(`${person} ${row.description}`);
+      person = /sheila/.test(contributor) ? 'Sheila' : /tito|vaquero/.test(contributor) ? 'Tito' : /varios/.test(contributor) ? 'Varios' : 'Varios';
       subcategory = person;
     } else if (!category) {
       const rules = [
