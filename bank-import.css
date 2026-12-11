@@ -17,15 +17,15 @@
 .bank-import-feedback{min-height:0;margin:6px 0 0;font-size:11px;line-height:1.5}
 .bank-import-feedback:empty{display:none}
 .bank-import-preview{display:grid;gap:8px;overflow:auto;min-height:0;max-height:52vh;padding:8px 2px 6px;margin:4px -2px 0}
-.bank-import-row{display:grid;grid-template-columns:24px minmax(150px,1.4fr) minmax(118px,.8fr) minmax(95px,.65fr) minmax(230px,1.45fr) minmax(100px,.7fr);gap:8px;align-items:end;border:1px solid #e9ede7;border-radius:10px;padding:10px;background:#fff}
+.bank-import-row{display:grid;grid-template-columns:24px minmax(180px,1.35fr) minmax(135px,.9fr) minmax(108px,.75fr) minmax(270px,1.5fr) minmax(125px,.8fr);gap:8px;align-items:start;border:1px solid #e9ede7;border-radius:10px;padding:10px;background:#fff}
 .bank-import-row.is-duplicate{border-color:#e3c88a;background:#fffcf3}
 .bank-import-row.is-incomplete{border-color:#e5a89d;background:#fff9f7}
-.bank-import-select{display:flex;align-items:center;justify-content:center;min-height:35px}
+.bank-import-select{display:flex;align-items:center;justify-content:center;min-height:35px;align-self:center}
 .bank-import-select input{width:16px;height:16px;accent-color:#487453}
 .bank-import-field{display:grid;gap:5px;min-width:0;color:#778078;font-size:9px;font-weight:700}
 .bank-import-field input,.bank-import-field select{width:100%;min-width:0;height:34px;border:1px solid #e5e9e3;border-radius:6px;padding:6px 7px;background:#fff;color:#2f3730;font-size:10px;outline:none}
 .bank-import-field input:focus,.bank-import-field select:focus{border-color:#8eaf93;box-shadow:0 0 0 2px #edf4ed}
-.bank-import-category-field{position:relative;display:grid;gap:6px;grid-column:span 2;min-width:0}
+.bank-import-category-field{position:relative;display:grid;gap:6px;min-width:0}
 .bank-import-category-field[hidden]{display:none}
 .bank-import-category-field>.bank-import-field{min-width:0}
 .bank-import-category-manual{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -43,6 +43,6 @@
 .bank-import-footer>div{display:flex;gap:8px}
 .bank-import-footer .primary-button{min-width:170px}
 .bank-import-footer .primary-button:disabled{opacity:.5;cursor:not-allowed;transform:none}
-@media(max-width:900px){.bank-import-row{grid-template-columns:24px minmax(140px,1.3fr) minmax(118px,.8fr) minmax(95px,.65fr) minmax(200px,1.4fr) minmax(100px,.7fr)}.bank-import-preview{max-height:55vh}}
-@media(max-width:640px){.bank-import-content{padding:18px 14px;max-height:94vh}.bank-import-dialog{width:calc(100vw - 14px);max-height:94vh}.bank-import-intro{font-size:11px}.bank-import-preview{max-height:48vh}.bank-import-row{grid-template-columns:22px 1fr 1fr;gap:7px;padding:9px}.bank-import-select{grid-row:1/3;align-self:start;padding-top:7px}.bank-import-field{grid-column:span 1}.bank-import-concept,.bank-import-category-field{grid-column:span 2}.bank-import-note{grid-column:2/-1}.bank-import-footer{align-items:flex-start;flex-direction:column}.bank-import-footer>div{width:100%;justify-content:flex-end}.bank-import-footer .primary-button{min-width:0}.bank-import-open{font-size:9px;padding:8px 8px;white-space:normal}.heading-actions{gap:7px;flex-wrap:wrap}.heading-actions .month-select{width:100%;justify-content:space-between}.heading-actions #addMovement,.heading-actions .bank-import-open{flex:1;min-width:0}}
+@media(max-width:900px){.bank-import-row{grid-template-columns:24px minmax(140px,1.2fr) minmax(120px,.85fr) minmax(100px,.7fr) minmax(250px,1.4fr) minmax(115px,.75fr)}.bank-import-preview{max-height:55vh}}
+@media(max-width:700px){.bank-import-content{padding:18px 14px;max-height:94vh}.bank-import-dialog{width:calc(100vw - 14px);max-height:94vh}.bank-import-intro{font-size:11px}.bank-import-preview{max-height:48vh}.bank-import-row{grid-template-columns:22px minmax(0,1fr) minmax(0,1fr);gap:7px;padding:9px}.bank-import-select{grid-column:1;grid-row:1/3;align-self:center;padding-top:0}.bank-import-field{grid-column:auto;min-width:0}.bank-import-concept{grid-column:2/4}.bank-import-category-field{grid-column:2/4}.bank-import-note{grid-column:2/4}.bank-import-footer{align-items:flex-start;flex-direction:column}.bank-import-footer>div{width:100%;justify-content:flex-end}.bank-import-footer .primary-button{min-width:0}.bank-import-open{font-size:9px;padding:8px 8px;white-space:normal}.heading-actions{gap:7px;flex-wrap:wrap}.heading-actions .month-select{width:100%;justify-content:space-between}.heading-actions #addMovement,.heading-actions .bank-import-open{flex:1;min-width:0}}
 
