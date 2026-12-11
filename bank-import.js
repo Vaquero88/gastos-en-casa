@@ -227,10 +227,10 @@
     const knownExpenseCategory = Object.keys(CATEGORIES).some(category => normalize(category) === categoryKey);
     const incomeCategory = /^(aportacion|ingresos?)$/.test(categoryKey);
     const expenseText = /cargo|recibo|compra|tarjeta|hipoteca|supermercado|mercadona|carrefour|pizzeria|restaurante|gasolinera/.test(desc);
-    let type = explicitIncome ? 'ingreso' : explicitExpense ? 'gasto'
-      : Number(row.amountSign) !== 0 ? (Number(row.amountSign) > 0 ? 'ingreso' : 'gasto')
-        : incomeCategory || incomeText ? 'ingreso' : knownExpenseCategory || expenseText ? 'gasto'
-          : hasSignedAmount ? (signedAmount > 0 ? 'ingreso' : 'gasto') : 'gasto';
+    // Los extractos bancarios no siempre reflejan de forma consistente el signo
+    // o la naturaleza del movimiento. Por seguridad, proponer gasto y dejar que
+    // la persona lo cambie a ingreso desde la vista previa si corresponde.
+    let type = 'gasto';
     let category = row.category || '';
     let subcategory = row.subcategory || '';
     let person = row.person || '';
@@ -328,14 +328,29 @@
   function updateCategoryField(rowElement, row) {
     const input = rowElement.querySelector('[data-field="categorySearch"]');
     const person = rowElement.querySelector('[data-field="person"]');
-    rowElement.querySelector('.bank-import-category-picked').textContent = row.type === 'ingreso'
-      ? `Aportación · ${row.person || 'Varios'}`
-      : `${categoryLabel(row.category || 'Otros')} · ${row.subcategory || 'Otros'}`;
-    input.disabled = row.type === 'ingreso';
-    input.placeholder = row.type === 'ingreso' ? 'No aplica al ingreso' : 'Buscar, por ejemplo, tomar algo';
+    const categoryField = rowElement.querySelector('.bank-import-category-field');
+    const categorySelect = rowElement.querySelector('[data-field="category"]');
+    const subcategorySelect = rowElement.querySelector('[data-field="subcategory"]');
+    if (row.type === 'ingreso') {
+      categoryField.hidden = true;
+      person.hidden = false;
+      return;
+    }
+    categoryField.hidden = false;
     person.hidden = row.type !== 'ingreso';
+    input.placeholder = 'Buscar, por ejemplo, tomar algo';
+    categorySelect.value = row.category;
+    subcategorySelect.innerHTML = (CATEGORIES[row.category] || []).map(value => `<option value="${escapeHtml(value)}" ${value === row.subcategory ? 'selected' : ''}>${escapeHtml(value)}</option>`).join('');
+    if (!CATEGORIES[row.category]?.includes(row.subcategory)) {
+      row.subcategory = CATEGORIES[row.category]?.[0] || 'Otros';
+      subcategorySelect.value = row.subcategory;
+    }
+    rowElement.querySelector('.bank-import-category-picked').textContent = `${categoryLabel(row.category || 'Otros')} · ${row.subcategory || 'Otros'}`;
     rowElement.querySelector('.bank-import-category-suggestions').hidden = true;
     input.setAttribute('aria-expanded', 'false');
+  }
+  function categoryOptions(selected) {
+    return Object.keys(CATEGORIES).map(category => `<option value="${escapeHtml(category)}" ${category === selected ? 'selected' : ''}>${escapeHtml(categoryLabel(category))}</option>`).join('');
   }
   function renderRow(row, index) {
     const duplicate = row.duplicate;
@@ -345,7 +360,13 @@
       <label class="bank-import-field bank-import-concept"><span>Concepto</span><input data-field="description" value="${escapeHtml(row.description)}" maxlength="120"></label>
       <label class="bank-import-field"><span>Fecha</span><input data-field="date" type="date" value="${escapeHtml(row.date)}"></label>
       <label class="bank-import-field"><span>Tipo</span><select data-field="type"><option value="gasto" ${row.type === 'gasto' ? 'selected' : ''}>Gasto</option><option value="ingreso" ${row.type === 'ingreso' ? 'selected' : ''}>Ingreso</option></select></label>
-      <label class="bank-import-field bank-import-category-field"><span>Categoría y subcategoría</span><input data-field="categorySearch" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" placeholder="${row.type === 'ingreso' ? 'No aplica al ingreso' : 'Buscar, por ejemplo, tomar algo'}" autocomplete="off" ${row.type === 'ingreso' ? 'disabled' : ''}><span class="bank-import-category-picked">${escapeHtml(row.type === 'ingreso' ? `Aportación · ${row.person || 'Varios'}` : `${categoryLabel(row.category)} · ${row.subcategory}`)}</span><div class="bank-import-category-suggestions" role="listbox" hidden></div><select data-field="person" ${row.type === 'ingreso' ? '' : 'hidden'}><option value="Tito" ${row.person === 'Tito' ? 'selected' : ''}>Tito</option><option value="Sheila" ${row.person === 'Sheila' ? 'selected' : ''}>Sheila</option><option value="Varios" ${row.person !== 'Tito' && row.person !== 'Sheila' ? 'selected' : ''}>Varios</option></select></label>
+      <div class="bank-import-category-field" ${row.type === 'ingreso' ? 'hidden' : ''}>
+        <label class="bank-import-field"><span>Buscar categoría o subcategoría</span><input data-field="categorySearch" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" placeholder="Buscar, por ejemplo, tomar algo" autocomplete="off"></label>
+        <div class="bank-import-category-suggestions" role="listbox" hidden></div>
+        <div class="bank-import-category-manual"><label class="bank-import-field"><span>Categoría</span><select data-field="category">${categoryOptions(row.category)}</select></label><label class="bank-import-field"><span>Subcategoría</span><select data-field="subcategory"></select></label></div>
+        <span class="bank-import-category-picked">${escapeHtml(`${categoryLabel(row.category)} · ${row.subcategory}`)}</span>
+      </div>
+      <label class="bank-import-field" ${row.type === 'ingreso' ? '' : 'hidden'}><span>Quién aporta</span><select data-field="person"><option value="Tito" ${row.person === 'Tito' ? 'selected' : ''}>Tito</option><option value="Sheila" ${row.person === 'Sheila' ? 'selected' : ''}>Sheila</option><option value="Varios" ${row.person !== 'Tito' && row.person !== 'Sheila' ? 'selected' : ''}>Varios</option></select></label>
       <label class="bank-import-field"><span>Importe (€)</span><input data-field="amount" type="number" step="0.01" min="0" value="${row.amount ?? ''}"></label>
       ${duplicate ? `<p class="bank-import-note duplicate-note">Posible duplicado: «${escapeHtml(duplicate.description)}», ${escapeHtml(duplicate.date)} (${dateDistance(duplicate.date, row.date)} día(s)).</p>` : ''}
       ${row.missing.length ? `<p class="bank-import-note error-note">Falta: ${escapeHtml(row.missing.join(', '))}. Corrige los datos antes de importar.</p>` : ''}
@@ -430,6 +451,8 @@
     if (field === 'selected') row.selected = input.checked;
     else if (field === 'amount') row.amount = input.value === '' ? null : Number(input.value);
     else if (field === 'person') { row.person = input.value; row.subcategory = input.value; }
+    else if (field === 'category') { row.category = input.value; row.subcategory = CATEGORIES[row.category]?.[0] || 'Otros'; updateCategoryField(rowElement, row); }
+    else if (field === 'subcategory') { row.subcategory = input.value; rowElement.querySelector('.bank-import-category-picked').textContent = `${categoryLabel(row.category)} · ${row.subcategory}`; }
     else if (field === 'categorySearch') return;
     else row[field] = input.value;
     if (field === 'type' && row.type === 'ingreso') {
@@ -534,3 +557,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 })();
+
