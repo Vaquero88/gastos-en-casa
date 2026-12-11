@@ -131,7 +131,7 @@
   function parseFlat(text) {
     const tokens = text.split(/[\n\t]+/).map(token => token.trim()).filter(Boolean);
     const rows = [];
-    let current = { description: '', postedDate: '', operationDate: '', values: [], rawParts: [] };
+    let current = { description: '', postedDate: '', operationDate: '', person: '', values: [], rawParts: [] };
     const hasMoney = row => row.values.length > 0;
     const flush = () => {
       if (current.description || current.postedDate || current.operationDate || current.values.length) {
@@ -140,12 +140,13 @@
           date: current.operationDate || current.postedDate,
           postedDate: current.postedDate,
           operationDate: current.operationDate,
+          person: current.person,
           amount: current.values.length ? current.values[0] : null,
           account: ACCOUNT_DEFAULT,
           raw: current.rawParts.join(' | '),
         });
       }
-      current = { description: '', postedDate: '', operationDate: '', values: [], rawParts: [] };
+      current = { description: '', postedDate: '', operationDate: '', person: '', values: [], rawParts: [] };
     };
     for (const token of tokens) {
       const normalized = normalize(token);
@@ -180,6 +181,13 @@
       }
       if (/^(caixabank|concepto|fecha|saldo|movimientos?)\s*:?$/i.test(normalized)) continue;
       if (current.postedDate && !hasMoney(current)) {
+        if (/sheila/.test(normalized)) current.person = 'Sheila';
+        else if (/tito|vaquero/.test(normalized)) current.person = 'Tito';
+        else if (/varios/.test(normalized)) current.person = 'Varios';
+        if (current.person) {
+          current.rawParts.push(token);
+          continue;
+        }
         flush();
         current.description = token;
         current.rawParts.push(token);
