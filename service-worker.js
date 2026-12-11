@@ -1,13 +1,15 @@
-const CACHE_NAME = 'casa-en-comun-pwa-v2';
+const CACHE_NAME = 'casa-en-comun-pwa-v3';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './favicon.svg',
   './styles.css',
+  './bank-import.css',
   './theme.css',
   './config.js',
-  './app.js'
+  './app.js',
+  './bank-import.js'
 ];
 
 self.addEventListener('install', event => {
