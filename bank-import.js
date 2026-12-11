@@ -282,6 +282,28 @@
     document.getElementById('bankImportCount').textContent = `${parsedRows.length} movimientos · ${selected} seleccionados`;
     document.getElementById('bankImportConfirm').disabled = !selected || parsedRows.some(row => row.selected && row.missing.length);
   }
+  function refreshDuplicateFlags() {
+    const seen = [...(db?.movements || [])];
+    parsedRows.forEach((row, index) => {
+      const element = document.querySelector(`[data-import-row="${index}"]`);
+      const duplicate = findDuplicate(row, seen);
+      row.duplicate = duplicate;
+      if (duplicate) {
+        row.selected = false;
+        if (element) {
+          element.classList.add('is-duplicate');
+          element.querySelector('[data-field="selected"]').checked = false;
+          let note = element.querySelector('.duplicate-note');
+          if (!note) { note = document.createElement('p'); note.className = 'bank-import-note duplicate-note'; element.append(note); }
+          note.textContent = `Posible duplicado: «${duplicate.description}», ${duplicate.date} (${dateDistance(duplicate.date, row.date)} día(s)).`;
+        }
+      } else if (element) {
+        element.classList.remove('is-duplicate');
+        element.querySelector('.duplicate-note')?.remove();
+      }
+      seen.push(row);
+    });
+  }
   function renderPreview() {
     const container = document.getElementById('bankImportPreview');
     container.innerHTML = parsedRows.map(renderRow).join('');
@@ -337,19 +359,7 @@
       if (row.amount === null || !Number.isFinite(row.amount)) row.missing.push('importe');
       rowElement.classList.toggle('is-incomplete', row.missing.length > 0);
       rowElement.querySelector('[data-field="selected"]').disabled = row.missing.length > 0;
-      const duplicate = findDuplicate(row, db?.movements || []);
-      row.duplicate = duplicate;
-      if (duplicate) {
-        row.selected = false;
-        rowElement.querySelector('[data-field="selected"]').checked = false;
-        rowElement.classList.add('is-duplicate');
-        let note = rowElement.querySelector('.duplicate-note');
-        if (!note) { note = document.createElement('p'); note.className = 'bank-import-note duplicate-note'; rowElement.append(note); }
-        note.textContent = `Posible duplicado: «${duplicate.description}», ${duplicate.date} (${dateDistance(duplicate.date, row.date)} día(s)).`;
-      } else {
-        rowElement.classList.remove('is-duplicate');
-        rowElement.querySelector('.duplicate-note')?.remove();
-      }
+      refreshDuplicateFlags();
     }
     renderStatus();
   }
