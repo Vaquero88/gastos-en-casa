@@ -1,4 +1,4 @@
-const CACHE_NAME = 'casa-en-comun-pwa-v3';
+const CACHE_NAME = 'casa-en-comun-pwa-v4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -53,4 +53,5 @@ self.addEventListener('fetch', event => {
       .catch(() => caches.match(request, { ignoreSearch: true }))
   );
 });
+
 
