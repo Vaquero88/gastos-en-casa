@@ -7,7 +7,6 @@
     sep: 9, sept: 9, septiembre: 9, oct: 10, octubre: 10, nov: 11, noviembre: 11,
     dic: 12, diciembre: 12,
   };
-  const ACCOUNT_DEFAULT = 'Cuenta común';
   let parsedRows = [];
 
   function normalize(value = '') {
@@ -54,6 +53,11 @@
       return Number.isFinite(number) ? number : null;
     }).filter(value => value !== null);
   }
+  function explicitAmountSign(value = '') {
+    const text = String(value).replace(/[−–]/g, '-').replace(/[＋]/g, '+');
+    const match = text.match(/([+-])\s*(?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,\d{1,2}|\.\d{1,2})?\s*(?:€|eur)/i);
+    return match ? (match[1] === '-' ? -1 : 1) : 0;
+  }
   function headersForRow(cells) {
     const headers = cells.map(normalize);
     const find = patterns => headers.findIndex(header => patterns.some(pattern => pattern.test(header)));
@@ -61,20 +65,22 @@
       description: find([/concepto/, /descripcion/, /detalle/, /movimiento/]),
       operationDate: find([/fecha.*operacion/, /operacion.*fecha/]),
       date: find([/^fecha$/, /fecha.*movimiento/, /fecha.*valor/]),
-      amount: find([/^importe$/, /^valor$/, /^cantidad$/, /^cargo$/, /^abono$/, /^debe$/, /^haber$/, /^ingresos?$/, /^gastos?$/]),
+      amount: find([/^importe$/, /^valor$/, /^cantidad$/]),
       debit: find([/^cargo$/, /^debe$/]),
       credit: find([/^abono$/, /^haber$/]),
+      income: find([/^ingresos?$/]),
+      expense: find([/^gastos?$/]),
       type: find([/^tipo$/, /ing.?gastos?/, /^naturaleza$/]),
       category: find([/^categoria$/]),
       subcategory: find([/sub.?categoria/]),
-      account: find([/^cuenta$/, /cuenta.*origen/, /producto/]),
       balance: find([/^saldo/, /saldo.*resultante/]),
       person: find([/persona/, /quien.*aporta/, /titular/]),
     };
   }
   function isHeader(cells) {
     const h = headersForRow(cells);
-    return h.description >= 0 && h.amount >= 0 && (h.date >= 0 || h.operationDate >= 0);
+    const hasAmountColumn = [h.amount, h.debit, h.credit, h.income, h.expense].some(index => index >= 0);
+    return h.description >= 0 && hasAmountColumn && (h.date >= 0 || h.operationDate >= 0);
   }
   function isTableSeparator(cells) {
     return cells.length > 0 && cells.every(cell => /^:?-+:?$/.test(cell.trim()));
@@ -88,6 +94,7 @@
       const date = operationDate || postedDate;
       const monetaryCells = clean.map((cell, index) => ({ value: moneyValues(cell)[0], index })).filter(item => item.value !== undefined);
       const amount = monetaryCells[0]?.value ?? null;
+      const amountSign = monetaryCells.length ? explicitAmountSign(clean[monetaryCells[0].index]) : 0;
       const nonEmptyText = clean.filter(cell => cell && !parseDate(cell) && moneyValues(cell).length === 0);
       const description = nonEmptyText[0] || '';
       const personCell = nonEmptyText.find(cell => /sheila|tito|vaquero|varios/i.test(cell)) || '';
@@ -96,9 +103,9 @@
         { category, subcategory: '' }, ...subcategories.map(subcategory => ({ category, subcategory })),
       ]).find(item => clean.some(cell => normalize(cell) === normalize(item.subcategory || item.category)));
       return {
-        description, date, postedDate, operationDate, amount,
+        description, date, postedDate, operationDate, amount, amountSign,
         person, category: knownCategory?.category || '', subcategory: knownCategory?.subcategory || '',
-        account: ACCOUNT_DEFAULT, raw: clean.join(' | '),
+        raw: clean.join(' | '),
       };
     });
   }
@@ -119,19 +126,27 @@
       const amountVals = moneyValues(amtCell);
       const debit = moneyValues(get(headers.debit))[0];
       const credit = moneyValues(get(headers.credit))[0];
-      const amount = amountVals[0] ?? (debit !== undefined ? -Math.abs(debit) : credit !== undefined ? Math.abs(credit) : null);
+      const incomeValue = moneyValues(get(headers.income))[0];
+      const expenseValue = moneyValues(get(headers.expense))[0];
+      let amountSign = 0;
+      let amount = amountVals[0] ?? null;
+      if (expenseValue !== undefined) { amount = -Math.abs(expenseValue); amountSign = -1; }
+      else if (incomeValue !== undefined) { amount = Math.abs(incomeValue); amountSign = 1; }
+      else if (get(headers.debit)) { amount = -Math.abs(debit); amountSign = -1; }
+      else if (get(headers.credit)) { amount = Math.abs(credit); amountSign = 1; }
+      else amountSign = explicitAmountSign(amtCell);
       return {
         description: get(headers.description), date: parseDate(get(headers.operationDate)) || parseDate(get(headers.date)),
         postedDate: parseDate(get(headers.date)), operationDate: parseDate(get(headers.operationDate)),
-        amount, typeText: get(headers.type), category: get(headers.category), subcategory: get(headers.subcategory),
-        account: get(headers.account) || ACCOUNT_DEFAULT, person: get(headers.person), raw: cells.join(' | '),
+        amount, amountSign, typeText: get(headers.type) || (expenseValue !== undefined ? 'gasto' : incomeValue !== undefined ? 'ingreso' : ''), category: get(headers.category), subcategory: get(headers.subcategory),
+        person: get(headers.person), raw: cells.join(' | '),
       };
     });
   }
   function parseFlat(text) {
     const tokens = text.split(/[\n\t]+/).map(token => token.trim()).filter(Boolean);
     const rows = [];
-    let current = { description: '', postedDate: '', operationDate: '', person: '', values: [], rawParts: [] };
+    let current = { description: '', postedDate: '', operationDate: '', person: '', values: [], amountSign: 0, rawParts: [] };
     const hasMoney = row => row.values.length > 0;
     const flush = () => {
       if (current.description || current.postedDate || current.operationDate || current.values.length) {
@@ -142,11 +157,11 @@
           operationDate: current.operationDate,
           person: current.person,
           amount: current.values.length ? current.values[0] : null,
-          account: ACCOUNT_DEFAULT,
+          amountSign: current.amountSign,
           raw: current.rawParts.join(' | '),
         });
       }
-      current = { description: '', postedDate: '', operationDate: '', person: '', values: [], rawParts: [] };
+      current = { description: '', postedDate: '', operationDate: '', person: '', values: [], amountSign: 0, rawParts: [] };
     };
     for (const token of tokens) {
       const normalized = normalize(token);
@@ -169,6 +184,7 @@
       const amounts = moneyValues(token);
       if (amounts.length) {
         if (!current.description && !current.postedDate && rows.length === 0 && /saldo/i.test(normalized)) continue;
+        if (!current.values.length) current.amountSign = explicitAmountSign(token);
         current.values.push(...amounts);
         current.rawParts.push(token);
         if (current.values.length >= 2 && current.postedDate) flush();
@@ -202,10 +218,19 @@
   function classify(row) {
     const desc = normalize(row.description);
     const typeLabel = normalize(row.typeText || '');
-    const explicitlyIncome = /ingres/.test(typeLabel) || /abono|ingreso|nomina|transferencia recibida|bizum recibido|devolucion/.test(desc);
-    const explicitlyExpense = /gasto|cargo/.test(typeLabel) || /cargo|recibo|compra|tarjeta/.test(desc);
-    let type = explicitlyIncome ? 'ingreso' : explicitlyExpense ? 'gasto' : Number(row.amount) >= 0 ? 'ingreso' : 'gasto';
-    if (/traspaso|transferencia/.test(desc) && !explicitlyIncome && !explicitlyExpense) type = Number(row.amount) >= 0 ? 'ingreso' : 'gasto';
+    const explicitIncome = /^(ingreso|ingresos|abono|haber|recibido|transferencia recibida)$/.test(typeLabel);
+    const explicitExpense = /^(gasto|gastos|cargo|debe|recibo|compra)$/.test(typeLabel);
+    const signedAmount = Number(row.amount);
+    const hasSignedAmount = Number.isFinite(signedAmount) && signedAmount !== 0;
+    const incomeText = /abono|ingreso|nomina|transferencia recibida|bizum recibido|devolucion/.test(desc);
+    const categoryKey = normalize(row.category || '');
+    const knownExpenseCategory = Object.keys(CATEGORIES).some(category => normalize(category) === categoryKey);
+    const incomeCategory = /^(aportacion|ingresos?)$/.test(categoryKey);
+    const expenseText = /cargo|recibo|compra|tarjeta|hipoteca|supermercado|mercadona|carrefour|pizzeria|restaurante|gasolinera/.test(desc);
+    let type = explicitIncome ? 'ingreso' : explicitExpense ? 'gasto'
+      : Number(row.amountSign) !== 0 ? (Number(row.amountSign) > 0 ? 'ingreso' : 'gasto')
+        : incomeCategory || incomeText ? 'ingreso' : knownExpenseCategory || expenseText ? 'gasto'
+          : hasSignedAmount ? (signedAmount > 0 ? 'ingreso' : 'gasto') : 'gasto';
     let category = row.category || '';
     let subcategory = row.subcategory || '';
     let person = row.person || '';
@@ -257,7 +282,6 @@
       if (!row.category || row.category === 'Otros') row.warnings.push('Categoría por revisar');
       if (row.operationDate) row.dateSource = 'Fecha de operación';
       else if (row.postedDate) row.dateSource = 'Fecha del movimiento';
-      row.account ||= ACCOUNT_DEFAULT;
     });
     return { rows, errors: rows.flatMap((row, index) => row.missing.length ? [`Movimiento ${index + 1}: falta ${row.missing.join(', ')}.`] : []) };
   }
@@ -267,22 +291,51 @@
   }
   function findDuplicate(row, existing) {
     const candidates = (existing || []).filter(item => item.type === row.type
-      && normalize(item.account || ACCOUNT_DEFAULT) === normalize(row.account || ACCOUNT_DEFAULT)
       && Math.round(Math.abs(Number(item.amount)) * 100) === Math.round(Math.abs(Number(row.amount)) * 100)
       && dateDistance(item.date, row.date) <= 1);
     return candidates.sort((a, b) => dateDistance(a.date, row.date) - dateDistance(b.date, row.date))[0] || null;
   }
-  function categoryOptions(selected) {
-    const categories = Object.keys(CATEGORIES || {});
-    if (selected === 'Aportación' && !categories.includes(selected)) categories.unshift('Aportación');
-    return categories.map(value => `<option value="${escapeHtml(value)}" ${value === selected ? 'selected' : ''}>${escapeHtml(value === 'Comida' ? 'Alimentación y consumo' : value)}</option>`).join('');
+  function categoryLabel(category = '') {
+    return category === 'Comida' ? 'Alimentación y consumo' : category;
   }
   function escapeHtml(value = '') {
     return String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
   }
-  function subcategoryOptions(category, selected) {
-    if (category === 'Aportación') return ['Tito', 'Sheila', 'Varios'].map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${value}</option>`).join('');
-    return (CATEGORIES?.[category] || []).map(value => `<option value="${escapeHtml(value)}" ${value === selected ? 'selected' : ''}>${escapeHtml(value)}</option>`).join('');
+  function categoryMatches(query) {
+    const term = normalize(query);
+    if (!term) return [];
+    return Object.entries(CATEGORIES).flatMap(([category, subcategories]) => subcategories.map(subcategory => ({ category, subcategory })))
+      .filter(item => normalize(categoryLabel(item.category)).includes(term) || normalize(item.subcategory).includes(term))
+      .sort((a, b) => {
+        const aName = normalize(a.subcategory), bName = normalize(b.subcategory);
+        const aRank = aName === term ? 0 : aName.startsWith(term) ? 1 : normalize(categoryLabel(a.category)) === term ? 2 : 3;
+        const bRank = bName === term ? 0 : bName.startsWith(term) ? 1 : normalize(categoryLabel(b.category)) === term ? 2 : 3;
+        return aRank - bRank || a.category.localeCompare(b.category, 'es') || a.subcategory.localeCompare(b.subcategory, 'es');
+      }).slice(0, 8);
+  }
+  function renderCategorySuggestions(rowElement, query) {
+    const list = rowElement.querySelector('.bank-import-category-suggestions');
+    const input = rowElement.querySelector('[data-field="categorySearch"]');
+    if (!query.trim() || parsedRows[Number(rowElement.dataset.importRow)]?.type === 'ingreso') {
+      list.hidden = true; list.innerHTML = ''; input.setAttribute('aria-expanded', 'false'); return;
+    }
+    const options = categoryMatches(query);
+    list.innerHTML = options.length ? options.map(item => `<button type="button" class="bank-import-category-option" role="option" data-category-choice="${escapeHtml(item.category)}" data-subcategory-choice="${escapeHtml(item.subcategory)}"><strong>${escapeHtml(categoryLabel(item.category))}</strong><span>· ${escapeHtml(item.subcategory)}</span></button>`).join('')
+      : '<span class="bank-import-category-empty">No hay coincidencias.</span>';
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  }
+  function updateCategoryField(rowElement, row) {
+    const input = rowElement.querySelector('[data-field="categorySearch"]');
+    const person = rowElement.querySelector('[data-field="person"]');
+    rowElement.querySelector('.bank-import-category-picked').textContent = row.type === 'ingreso'
+      ? `Aportación · ${row.person || 'Varios'}`
+      : `${categoryLabel(row.category || 'Otros')} · ${row.subcategory || 'Otros'}`;
+    input.disabled = row.type === 'ingreso';
+    input.placeholder = row.type === 'ingreso' ? 'No aplica al ingreso' : 'Buscar, por ejemplo, tomar algo';
+    person.hidden = row.type !== 'ingreso';
+    rowElement.querySelector('.bank-import-category-suggestions').hidden = true;
+    input.setAttribute('aria-expanded', 'false');
   }
   function renderRow(row, index) {
     const duplicate = row.duplicate;
@@ -292,27 +345,26 @@
       <label class="bank-import-field bank-import-concept"><span>Concepto</span><input data-field="description" value="${escapeHtml(row.description)}" maxlength="120"></label>
       <label class="bank-import-field"><span>Fecha</span><input data-field="date" type="date" value="${escapeHtml(row.date)}"></label>
       <label class="bank-import-field"><span>Tipo</span><select data-field="type"><option value="gasto" ${row.type === 'gasto' ? 'selected' : ''}>Gasto</option><option value="ingreso" ${row.type === 'ingreso' ? 'selected' : ''}>Ingreso</option></select></label>
-      <label class="bank-import-field"><span>Categoría</span><select data-field="category">${categoryOptions(row.category)}</select></label>
-      <label class="bank-import-field"><span>Subcategoría</span><select data-field="subcategory">${subcategoryOptions(row.category, row.subcategory)}</select></label>
+      <label class="bank-import-field bank-import-category-field"><span>Categoría y subcategoría</span><input data-field="categorySearch" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" placeholder="${row.type === 'ingreso' ? 'No aplica al ingreso' : 'Buscar, por ejemplo, tomar algo'}" autocomplete="off" ${row.type === 'ingreso' ? 'disabled' : ''}><span class="bank-import-category-picked">${escapeHtml(row.type === 'ingreso' ? `Aportación · ${row.person || 'Varios'}` : `${categoryLabel(row.category)} · ${row.subcategory}`)}</span><div class="bank-import-category-suggestions" role="listbox" hidden></div><select data-field="person" ${row.type === 'ingreso' ? '' : 'hidden'}><option value="Tito" ${row.person === 'Tito' ? 'selected' : ''}>Tito</option><option value="Sheila" ${row.person === 'Sheila' ? 'selected' : ''}>Sheila</option><option value="Varios" ${row.person !== 'Tito' && row.person !== 'Sheila' ? 'selected' : ''}>Varios</option></select></label>
       <label class="bank-import-field"><span>Importe (€)</span><input data-field="amount" type="number" step="0.01" min="0" value="${row.amount ?? ''}"></label>
-      <label class="bank-import-field"><span>Cuenta</span><input data-field="account" value="${escapeHtml(row.account || ACCOUNT_DEFAULT)}" maxlength="80"></label>
       ${duplicate ? `<p class="bank-import-note duplicate-note">Posible duplicado: «${escapeHtml(duplicate.description)}», ${escapeHtml(duplicate.date)} (${dateDistance(duplicate.date, row.date)} día(s)).</p>` : ''}
       ${row.missing.length ? `<p class="bank-import-note error-note">Falta: ${escapeHtml(row.missing.join(', '))}. Corrige los datos antes de importar.</p>` : ''}
       ${row.warnings.length ? `<p class="bank-import-note warning-note">${escapeHtml(row.warnings.join(' · '))}</p>` : ''}
     </article>`;
   }
-  function updateSubcategory(rowElement, category) {
+  function applyCategoryChoice(rowElement, category, subcategory) {
     const row = parsedRows[Number(rowElement.dataset.importRow)];
-    const select = rowElement.querySelector('[data-field="subcategory"]');
-    const previous = category === row.category ? row.subcategory : '';
-    select.innerHTML = subcategoryOptions(category, previous);
     row.category = category;
-    row.subcategory = select.value;
-    if (!select.value && category !== 'Aportación') row.missing = [...new Set([...row.missing, 'subcategoría'])];
-    else row.missing = row.missing.filter(value => value !== 'subcategoría');
-    rowElement.classList.toggle('is-incomplete', row.missing.length > 0);
-    const checkbox = rowElement.querySelector('[data-field="selected"]');
-    checkbox.disabled = row.missing.length > 0;
+    row.subcategory = subcategory;
+    const input = rowElement.querySelector('[data-field="categorySearch"]');
+    input.value = '';
+    input.setAttribute('aria-expanded', 'false');
+    updateCategoryField(rowElement, row);
+    if (category === 'Otros') {
+      let note = rowElement.querySelector('.warning-note');
+      if (!note) { note = document.createElement('p'); note.className = 'bank-import-note warning-note'; rowElement.append(note); }
+      note.textContent = 'Categoría por revisar';
+    } else rowElement.querySelector('.warning-note')?.remove();
     renderStatus();
   }
   function renderStatus() {
@@ -377,20 +429,17 @@
     const input = rowElement.querySelector(`[data-field="${field}"]`);
     if (field === 'selected') row.selected = input.checked;
     else if (field === 'amount') row.amount = input.value === '' ? null : Number(input.value);
+    else if (field === 'person') { row.person = input.value; row.subcategory = input.value; }
+    else if (field === 'categorySearch') return;
     else row[field] = input.value;
     if (field === 'type' && row.type === 'ingreso') {
       row.category = 'Aportación'; row.person = row.person || 'Varios'; row.subcategory = row.person;
-      rowElement.querySelector('[data-field="category"]').value = 'Aportación';
-      rowElement.querySelector('[data-field="subcategory"]').innerHTML = subcategoryOptions('Aportación', row.person);
     }
     if (field === 'type' && row.type === 'gasto' && row.category === 'Aportación') {
       row.category = 'Otros'; row.subcategory = 'Otros';
-      rowElement.querySelector('[data-field="category"]').value = 'Otros';
-      rowElement.querySelector('[data-field="subcategory"]').innerHTML = subcategoryOptions('Otros', 'Otros');
     }
-    if (field === 'category') updateSubcategory(rowElement, input.value);
-    if (field === 'subcategory' && row.type === 'ingreso') row.person = input.value;
-    if (field === 'description' || field === 'date' || field === 'amount' || field === 'type' || field === 'account') {
+    if (field === 'type' || field === 'person') updateCategoryField(rowElement, row);
+    if (field === 'description' || field === 'date' || field === 'amount' || field === 'type') {
       row.missing = row.missing.filter(value => !['concepto', 'fecha', 'importe'].includes(value));
       if (!row.description.trim()) row.missing.push('concepto');
       if (!row.date) row.missing.push('fecha');
@@ -404,8 +453,7 @@
   async function saveSelected() {
     const ready = parsedRows.filter(row => row.selected && !row.missing.length);
     if (!ready.length || !currentMember || currentMember.rol !== 'admin') return;
-    const accountNames = [...new Set(ready.map(row => row.account || ACCOUNT_DEFAULT))];
-    if (!window.confirm(`¿Importar ${ready.length} movimiento(s) a la cuenta común? Cuenta(s) detectada(s): ${accountNames.join(', ')}.`)) return;
+    if (!window.confirm(`¿Importar ${ready.length} movimiento(s)?`)) return;
     const button = document.getElementById('bankImportConfirm');
     button.disabled = true;
     button.textContent = 'Importando…';
@@ -470,6 +518,15 @@
       const rowElement = event.target.closest('[data-import-row]');
       const field = event.target.dataset.field;
       if (rowElement && field) syncRow(rowElement, field);
+    });
+    document.getElementById('bankImportPreview').addEventListener('input', event => {
+      const rowElement = event.target.closest('[data-import-row]');
+      if (rowElement && event.target.dataset.field === 'categorySearch') renderCategorySuggestions(rowElement, event.target.value);
+    });
+    document.getElementById('bankImportPreview').addEventListener('click', event => {
+      const option = event.target.closest('[data-category-choice]');
+      const rowElement = event.target.closest('[data-import-row]');
+      if (option && rowElement) applyCategoryChoice(rowElement, option.dataset.categoryChoice, option.dataset.subcategoryChoice);
     });
     document.getElementById('bankImportConfirm').addEventListener('click', saveSelected);
   }
