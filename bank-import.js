@@ -328,16 +328,17 @@
   function updateCategoryField(rowElement, row) {
     const input = rowElement.querySelector('[data-field="categorySearch"]');
     const person = rowElement.querySelector('[data-field="person"]');
+    const personField = person.closest('.bank-import-field');
     const categoryField = rowElement.querySelector('.bank-import-category-field');
     const categorySelect = rowElement.querySelector('[data-field="category"]');
     const subcategorySelect = rowElement.querySelector('[data-field="subcategory"]');
     if (row.type === 'ingreso') {
       categoryField.hidden = true;
-      person.hidden = false;
+      personField.hidden = false;
       return;
     }
     categoryField.hidden = false;
-    person.hidden = row.type !== 'ingreso';
+    personField.hidden = true;
     input.placeholder = 'Buscar, por ejemplo, tomar algo';
     categorySelect.value = row.category;
     subcategorySelect.innerHTML = (CATEGORIES[row.category] || []).map(value => `<option value="${escapeHtml(value)}" ${value === row.subcategory ? 'selected' : ''}>${escapeHtml(value)}</option>`).join('');
