@@ -26,7 +26,7 @@
 .bank-import-field input,.bank-import-field select{width:100%;min-width:0;height:34px;border:1px solid #e5e9e3;border-radius:6px;padding:6px 7px;background:#fff;color:#2f3730;font-size:10px;outline:none}
 .bank-import-field input:focus,.bank-import-field select:focus{border-color:#8eaf93;box-shadow:0 0 0 2px #edf4ed}
 .bank-import-category-field{position:relative;display:grid;gap:6px;min-width:0}
-.bank-import-category-field[hidden]{display:none}
+.bank-import-category-field[hidden],.bank-import-field[hidden]{display:none!important}
 .bank-import-category-field>.bank-import-field{min-width:0}
 .bank-import-category-manual{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .bank-import-category-manual .bank-import-field{min-width:0}
