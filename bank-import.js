@@ -418,6 +418,7 @@
   function renderPreview() {
     const container = document.getElementById('bankImportPreview');
     container.innerHTML = parsedRows.map(renderRow).join('');
+    parsedRows.forEach((row, index) => updateCategoryField(container.querySelector(`[data-import-row="${index}"]`), row));
     container.hidden = false;
     document.getElementById('bankImportTextWrap').classList.add('is-collapsed');
     document.getElementById('bankImportEditText').hidden = false;
